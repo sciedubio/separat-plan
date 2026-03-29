@@ -53,12 +53,19 @@
         const ClipboardList = (props) => <Icon {...props}><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></Icon>;
 
         // ==========================================
-        // 기본 구글 스프레드시트 앱스 스크립트 웹앱 URL
+        // 기본 설정 값들
         // ==========================================
         const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyg7klKMQqK846lG4Yl2fkZ7e517dDFe-ihQbPq6DlwvfhJwOjPCfKvAJ-lOFWXswZG/exec"; 
-        const SAVE_KEY = "mixture_planning_save_v3";
+        const SAVE_KEY = "mixture_planning_save_v4";
 
-        // 퀴즈 데이터 풀 (10문항)
+        const ALL_SUBSTANCES = ["물", "올리브유", "소독용 에탄올", "정제 소금"];
+
+        const HINTS = [
+            "💡 물질의 특성 중 '빨간색 글씨'를 잘 살펴보세요. 물과 섞이지 않고 위로 둥둥 뜨는 액체를 가장 먼저 빼내는 것이 편하겠죠?",
+            "💡 이제 액체 2개와 고체 1개가 남았어요. 두 액체(물, 소독용 에탄올)는 끓는점이 다릅니다. 온도를 서서히 올리면 누가 먼저 기체가 되어 나올까요?",
+            "💡 마지막으로 남은 액체와 고체를 분리할 차례예요. 100℃로 가열해서 남은 액체를 마저 날려보내면 플라스크엔 무엇이 남을까요?"
+        ];
+
         const QUIZ_POOL = [
             { q: "올리브유와 물의 혼합물은 밀도 차이를 이용해 분별 깔때기로 분리할 수 있다.", a: true },
             { q: "밀도가 더 큰 올리브유가 분별 깔때기에서 아래층에 위치한다.", a: false },
@@ -72,17 +79,6 @@
             { q: "액체 혼합물을 가열할 때 끓어 나오는 기체를 냉각하여 액체 물질을 얻는 방법을 '여과'라고 한다.", a: false }
         ];
 
-        // 전체 혼합물 목록 (드롭다운 용)
-        const ALL_SUBSTANCES = ["물", "올리브유", "소독용 에탄올", "정제 소금"];
-
-        // 💡 힌트 데이터 풀 추가
-        const HINTS = [
-            "💡 물질의 특성 중 '빨간색 글씨'를 잘 살펴보세요. 물과 섞이지 않고 위로 둥둥 뜨는 액체를 가장 먼저 빼내는 것이 편하겠죠?",
-            "💡 이제 액체 2개와 고체 1개가 남았어요. 두 액체(물, 소독용 에탄올)는 끓는점이 다릅니다. 온도를 서서히 올리면 누가 먼저 기체가 되어 나올까요?",
-            "💡 마지막으로 남은 액체와 고체를 분리할 차례예요. 100℃로 가열해서 남은 액체를 마저 날려보내면 플라스크엔 무엇이 남을까요?"
-        ];
-
-        // 로컬 스토리지에서 저장된 데이터 불러오기
         const getSavedData = () => {
             try {
                 const item = localStorage.getItem(SAVE_KEY);
@@ -94,10 +90,8 @@
         };
 
         const App = () => {
-            // 초기 데이터 로드 (첫 렌더링에만 실행)
             const [initialData] = useState(getSavedData);
 
-            // API URL 상태 관리 (URL 파라미터 > 로컬스토리지 > 기본값)
             const [scriptUrl, setScriptUrl] = useState(() => {
                 const params = new URLSearchParams(window.location.search);
                 return params.get('api') || localStorage.getItem('scriptUrl') || DEFAULT_SCRIPT_URL;
@@ -105,7 +99,6 @@
             const [tempUrl, setTempUrl] = useState(scriptUrl);
             const [linkCopied, setLinkCopied] = useState(false);
             
-            // 앱 상태 관리 (저장된 데이터가 있으면 복구)
             const [view, setView] = useState(initialData?.view || 'intro');
             const [plans, setPlans] = useState(initialData?.plans || [
                 { method: '', principle: '', separated: '', procedure: '' },
@@ -113,7 +106,6 @@
                 { method: '', principle: '', separated: '', procedure: '' }
             ]);
             
-            // 💡 힌트 노출 상태 관리 추가
             const [showHint, setShowHint] = useState([false, false, false]);
             
             const [quizzes, setQuizzes] = useState(() => {
@@ -133,32 +125,27 @@
             const [modal, setModal] = useState({ show: false, title: '', msg: '' });
             const [showGuide, setShowGuide] = useState(false);
             const [copied, setCopied] = useState(false);
-            const [showSaveToast, setShowSaveToast] = useState(false);
 
-            // [추가됨: 2번 제안] 데이터 변경 시마다 로컬 스토리지에 자동 임시 저장
             useEffect(() => {
                 const dataToSave = {
                     view, plans, quizzes, quizAnswers, quizScore, studentId, studentName, reflection, isSubmitted
                 };
                 localStorage.setItem(SAVE_KEY, JSON.stringify(dataToSave));
-                
-                // 간단한 자동 저장 인디케이터 트리거 (너무 자주 뜨지 않도록 view가 넘어갈때 등에도 확인 가능)
             }, [view, plans, quizzes, quizAnswers, quizScore, studentId, studentName, reflection, isSubmitted]);
 
             const showAlert = (title, msg) => setModal({ show: true, title, msg });
             const closeModal = () => setModal({ show: false, title: '', msg: '' });
 
-            // [추가됨: 4번 제안] 전체 초기화 및 처음으로 돌아가기 (공용 태블릿용)
             const handleReset = () => {
                 if(window.confirm("입력된 데이터를 모두 지우고 처음으로 돌아가시겠습니까?")) {
-                    localStorage.removeItem(SAVE_KEY); // 저장 데이터 삭제
+                    localStorage.removeItem(SAVE_KEY);
                     
                     setPlans([
                         { method: '', principle: '', separated: '', procedure: '' },
                         { method: '', principle: '', separated: '', procedure: '' },
                         { method: '', principle: '', separated: '', procedure: '' }
                     ]);
-                    setShowHint([false, false, false]); // 힌트 닫기 초기화
+                    setShowHint([false, false, false]);
                     setQuizAnswers({});
                     setQuizScore(0);
                     setStudentId('');
@@ -166,7 +153,6 @@
                     setReflection('');
                     setIsSubmitted(false);
                     
-                    // 퀴즈 문제 새로 섞기
                     const shuffled = [...QUIZ_POOL].sort(() => 0.5 - Math.random());
                     setQuizzes(shuffled.slice(0, 3));
                     
@@ -175,7 +161,6 @@
                 }
             };
 
-            // 현재 단계에서 선택 가능한 물질 목록 계산 (이전 단계 선택 물질 제외)
             const getAvailableSubstances = (currentIndex) => {
                 const previousSelections = plans.slice(0, currentIndex).map(p => p.separated).filter(Boolean);
                 return ALL_SUBSTANCES.filter(sub => !previousSelections.includes(sub));
@@ -185,7 +170,6 @@
                 const newPlans = [...plans];
                 newPlans[index][field] = value;
                 
-                // 이전 단계에서 물질을 변경했을 때, 다음 단계와 충돌하면 다음 단계 선택 초기화
                 if (field === 'separated') {
                     for (let i = index + 1; i < newPlans.length; i++) {
                         if (newPlans[i].separated === value) {
@@ -193,14 +177,13 @@
                         }
                     }
                 }
-                
                 setPlans(newPlans);
             };
 
             const handleFinishPlanning = () => {
-                const isComplete = plans.every(p => p.method !== '' && (p.principle && p.principle !== '') && p.separated.trim() !== '' && p.procedure.trim() !== '');
+                const isComplete = plans.every(p => p.method !== '' && p.principle !== '' && p.separated.trim() !== '' && p.procedure.trim() !== '');
                 if (!isComplete) {
-                    showAlert("작성 확인", "1~3단계의 분리 방법, 이용할 원리, 분리되는 물질, 실험 과정을 모두 작성해주세요.");
+                    showAlert("작성 확인", "1~3단계의 분리 방법, 이용할 특성(원리), 먼저 분리되는 물질, 실험 과정을 모두 작성해주세요.");
                     return;
                 }
                 setView('quiz');
@@ -221,7 +204,6 @@
                 window.scrollTo(0, 0);
             };
 
-            // 데이터 제출 로직
             const handleSubmitData = async () => {
                 if (!studentId || !studentName || !reflection) {
                     showAlert("입력 확인", "학번, 이름, 그리고 실험을 통해 알게 된 점을 모두 입력해 주세요.");
@@ -229,7 +211,7 @@
                 }
 
                 setIsSubmitting(true);
-
+                
                 const payload = {
                     studentId,
                     studentName,
@@ -242,7 +224,6 @@
                 };
 
                 try {
-                    // [수정됨: 1번 제안] CORS 보안 대응: text/plain으로 설정하여 Preflight 요청 방지
                     await fetch(scriptUrl, {
                         method: 'POST',
                         mode: 'no-cors',
@@ -276,7 +257,6 @@
                 setTimeout(() => setCopied(false), 2000);
             };
 
-            // 1. 도입부 (특성 조사)
             const renderIntro = () => (
                 <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-4xl mx-auto space-y-6 animate-[fadeIn_0.5s_ease-out]">
                     <div className="text-center space-y-2 mb-8">
@@ -290,7 +270,6 @@
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                        {/* 물 */}
                         <div className="bg-blue-50/50 p-5 rounded-2xl border border-blue-100 flex gap-4 items-center">
                             <div className="w-16 h-24 bg-blue-200/50 rounded-lg flex items-center justify-center border-2 border-blue-300 relative">
                                 <div className="absolute bottom-0 w-full h-3/4 bg-blue-300/50 rounded-b-md"></div>
@@ -303,7 +282,6 @@
                                 <li>여러 물질을 잘 녹임</li>
                             </ul>
                         </div>
-                        {/* 올리브유 */}
                         <div className="bg-yellow-50/50 p-5 rounded-2xl border border-yellow-100 flex gap-4 items-center">
                             <div className="w-16 h-24 bg-yellow-100/50 rounded-lg flex items-center justify-center border-2 border-yellow-300 relative">
                                 <div className="absolute bottom-0 w-full h-3/4 bg-yellow-400/70 rounded-b-md"></div>
@@ -315,7 +293,6 @@
                                 <li><strong className="text-red-500">물과 잘 섞이지 않음</strong></li>
                             </ul>
                         </div>
-                        {/* 에탄올 */}
                         <div className="bg-green-50/50 p-5 rounded-2xl border border-green-100 flex gap-4 items-center">
                             <div className="w-16 h-24 bg-green-100/50 rounded-lg flex items-center justify-center border-2 border-green-300 relative">
                                 <div className="absolute bottom-0 w-full h-3/4 bg-green-300/50 rounded-b-md"></div>
@@ -328,7 +305,6 @@
                                 <li><strong className="text-blue-600">물과 잘 섞임</strong></li>
                             </ul>
                         </div>
-                        {/* 정제 소금 */}
                         <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 flex gap-4 items-center">
                             <div className="w-16 h-24 bg-white rounded-lg flex flex-col items-center justify-end pb-2 border-2 border-slate-300">
                                 <div className="w-10 h-6 bg-slate-200 rounded-sm mb-1"></div>
@@ -352,7 +328,6 @@
                 </div>
             );
 
-            // 2. 계획 세우기 뷰
             const renderPlanning = () => (
                 <div className="w-full max-w-4xl mx-auto space-y-6 animate-[fadeIn_0.5s_ease-out]">
                     <div className="text-center mb-8">
@@ -366,7 +341,6 @@
                     <div className="space-y-6">
                         {[1, 2, 3].map((stepNum, index) => (
                             <div key={index} className="glass-panel p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
-                                {/* 스텝 뱃지와 힌트 버튼 추가 */}
                                 <div className="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
                                     <div className="bg-blue-600 text-white font-bold py-1.5 px-5 rounded-full text-sm shadow-sm">
                                         {stepNum}단계
@@ -383,7 +357,6 @@
                                     </button>
                                 </div>
 
-                                {/* 힌트 내용 표시 영역 */}
                                 {showHint[index] && (
                                     <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm mb-6 animate-[fadeIn_0.3s_ease-out] leading-relaxed">
                                         {HINTS[index]}
@@ -391,7 +364,6 @@
                                 )}
                                 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* 왼쪽: 방법, 원리 및 물질 입력 */}
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
@@ -438,7 +410,6 @@
                                         </div>
                                     </div>
                                     
-                                    {/* 오른쪽: 과정 서술 */}
                                     <div className="flex flex-col">
                                         <label className="block text-sm font-bold text-slate-700 mb-2">실험 과정 및 방법</label>
                                         <textarea 
@@ -453,8 +424,11 @@
                         ))}
                     </div>
 
-                    <div className="pt-6 flex justify-center">
-                        <button onClick={handleFinishPlanning} className="w-full md:w-auto px-12 py-4 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 transform hover:-translate-y-1">
+                    <div className="pt-6 flex justify-center gap-4">
+                        <button onClick={() => {setView('intro'); window.scrollTo(0,0);}} className="py-4 px-8 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-2xl font-bold shadow-sm transition-all">
+                            이전
+                        </button>
+                        <button onClick={handleFinishPlanning} className="flex-1 max-w-sm px-8 py-4 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 transform hover:-translate-y-1">
                             <CheckCircle2 />
                             계획 완료 및 퀴즈 풀기
                         </button>
@@ -462,7 +436,6 @@
                 </div>
             );
 
-            // 3. 퀴즈 뷰
             const renderQuiz = () => (
                 <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-2xl mx-auto animate-[fadeIn_0.5s_ease-out]">
                     <h2 className="text-2xl font-bold text-center text-indigo-800 mb-2 flex justify-center items-center gap-2">
@@ -495,8 +468,8 @@
                     </div>
 
                     <div className="mt-8 flex gap-4">
-                        <button onClick={() => setView('planning')} className="py-4 px-6 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold shadow-sm transition-all">
-                            이전으로
+                        <button onClick={() => {setView('planning'); window.scrollTo(0,0);}} className="py-4 px-6 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold shadow-sm transition-all">
+                            이전
                         </button>
                         <button onClick={handleQuizSubmit} className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg shadow-md transition-all">
                             퀴즈 결과 확인 및 최종 제출하기
@@ -505,7 +478,6 @@
                 </div>
             );
 
-            // 4. 레포트 뷰 (결과 및 제출)
             const renderReport = () => (
                 <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-2xl mx-auto animate-[fadeIn_0.5s_ease-out]">
                     <h2 className="text-2xl font-bold text-center text-slate-800 mb-6 flex justify-center items-center gap-2">
@@ -517,12 +489,11 @@
                         <div className="text-4xl font-black text-indigo-600">{quizScore} / 3</div>
                     </div>
 
-                    {/* 내가 작성한 계획 요약 표시 */}
                     <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl mb-6">
                         <div className="flex justify-between items-center mb-3">
                             <h3 className="font-bold text-slate-700 text-sm">내가 세운 분리 계획 요약</h3>
                             {!isSubmitted && (
-                                <button onClick={() => setView('planning')} className="text-xs text-blue-600 hover:underline">수정하기</button>
+                                <button onClick={() => {setView('planning'); window.scrollTo(0,0);}} className="text-xs text-blue-600 hover:underline">수정하기</button>
                             )}
                         </div>
                         <ul className="space-y-2 text-sm text-slate-600">
@@ -582,7 +553,6 @@
                                     <CheckCircle2 /> 제출이 완료되었습니다!
                                 </div>
                                 
-                                {/* 4번 제안 반영: 새로 시작하기 버튼 */}
                                 <button 
                                     onClick={handleReset}
                                     className="w-full py-4 rounded-xl font-bold text-lg text-slate-700 bg-slate-200 hover:bg-slate-300 shadow-sm flex justify-center items-center gap-2 transition-all"
@@ -598,14 +568,12 @@
 
             return (
                 <div className="min-h-screen flex flex-col items-center p-4 md:p-8 relative">
-                    {/* 헤더 */}
                     <header className="w-full max-w-5xl flex justify-between items-center mb-6 bg-white/60 p-4 rounded-2xl backdrop-blur-md shadow-sm border border-slate-200">
                         <h1 className="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-2 cursor-pointer" onClick={() => window.location.reload()}>
                             <Beaker className="text-blue-600" />
                             혼합물 분리 계획서
                         </h1>
                         <div className="flex items-center gap-3">
-                            {/* 자동 저장 표시 (숨김) */}
                             <span className="hidden md:inline-flex items-center gap-1 text-xs text-slate-400">
                                 <Check size={12} /> 자동 저장됨
                             </span>
@@ -616,7 +584,6 @@
                         </div>
                     </header>
 
-                    {/* 메인 라우팅 */}
                     <main className="w-full flex-1 flex flex-col items-center justify-center pb-12">
                         {view === 'intro' && renderIntro()}
                         {view === 'planning' && renderPlanning()}
@@ -624,7 +591,6 @@
                         {view === 'report' && renderReport()}
                     </main>
 
-                    {/* 공통 알림 모달 */}
                     {modal.show && (
                         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
                             <div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl animate-[zoomIn_0.2s_ease-out]">
@@ -638,7 +604,6 @@
                         </div>
                     )}
 
-                    {/* 교사용 가이드 모달 */}
                     {showGuide && (
                         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
                             <div className="bg-white rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl my-auto">
@@ -657,7 +622,6 @@
                                         </p>
                                         
                                         <div className="space-y-3">
-                                            {/* 1. 스크립트 주소 입력란 */}
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-700 mb-1">1. 선생님의 구글 스크립트 주소 입력:</label>
                                                 <input 
@@ -669,7 +633,6 @@
                                                 />
                                             </div>
                                             
-                                            {/* 2. 최종 생성된 학생용 링크 (읽기 전용) */}
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-700 mb-1">2. 학생들에게 공유할 최종 링크 (자동 생성):</label>
                                                 <div className="flex flex-col md:flex-row gap-2">
