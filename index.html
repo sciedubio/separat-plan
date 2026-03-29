@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>혼합물 분리 계획 세우기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone@7.22.20/babel.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            background-color: #f8fafc; 
+            touch-action: manipulation;
+        }
+        .glass-panel { 
+            background: rgba(255, 255, 255, 0.98); 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+        textarea { resize: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // ==========================================
+        // 의존성 에러 방지를 위한 SVG 아이콘 직접 구현
+        // ==========================================
+        const Icon = ({ size = 24, className = '', children, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+                {children}
+            </svg>
+        );
+        const Beaker = (props) => <Icon {...props}><path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/></Icon>;
+        const ArrowRight = (props) => <Icon {...props}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></Icon>;
+        const CheckCircle2 = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></Icon>;
+        const Settings = (props) => <Icon {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></Icon>;
+        const RefreshCw = (props) => <Icon {...props}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></Icon>;
+        const Send = (props) => <Icon {...props}><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></Icon>;
+        const BookOpen = (props) => <Icon {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></Icon>;
+        const AlertCircle = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></Icon>;
+        const Copy = (props) => <Icon {...props}><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></Icon>;
+        const Check = (props) => <Icon {...props}><polyline points="20 6 9 17 4 12"/></Icon>;
+        const ClipboardList = (props) => <Icon {...props}><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></Icon>;
+
+        // ==========================================
+        // 기본 구글 스프레드시트 앱스 스크립트 웹앱 URL
+        // ==========================================
+        const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyg7klKMQqK846lG4Yl2fkZ7e517dDFe-ihQbPq6DlwvfhJwOjPCfKvAJ-lOFWXswZG/exec"; 
+        const SAVE_KEY = "mixture_planning_save_v3";
+
+        // 퀴즈 데이터 풀 (10문항)
+        const QUIZ_POOL = [
+            { q: "올리브유와 물의 혼합물은 밀도 차이를 이용해 분별 깔때기로 분리할 수 있다.", a: true },
+            { q: "밀도가 더 큰 올리브유가 분별 깔때기에서 아래층에 위치한다.", a: false },
+            { q: "분별 깔때기의 꼭지를 열면 아래층에 있는 물, 에탄올, 소금 혼합물이 먼저 분리되어 나온다.", a: true },
+            { q: "소독용 에탄올의 끓는점(78℃)은 물의 끓는점(100℃)보다 낮다.", a: true },
+            { q: "증류 장치로 80℃ 부근에서 가열할 때 끓어 나오는 기체는 주로 물이다.", a: false },
+            { q: "가지 달린 플라스크에서 끓어 나온 기체를 찬물로 냉각시키면 다시 액체가 된다.", a: true },
+            { q: "물과 소독용 에탄올은 서로 잘 섞이지 않는다.", a: false },
+            { q: "가열을 계속하여 100℃가 되면 플라스크에 남아있던 물이 끓어 나온다.", a: true },
+            { q: "물을 모두 증발시키고 나면 플라스크에는 정제 소금이 고체 상태로 남는다.", a: true },
+            { q: "액체 혼합물을 가열할 때 끓어 나오는 기체를 냉각하여 액체 물질을 얻는 방법을 '여과'라고 한다.", a: false }
+        ];
+
+        // 전체 혼합물 목록 (드롭다운 용)
+        const ALL_SUBSTANCES = ["물", "올리브유", "소독용 에탄올", "정제 소금"];
+
+        // 💡 힌트 데이터 풀 추가
+        const HINTS = [
+            "💡 물질의 특성 중 '빨간색 글씨'를 잘 살펴보세요. 물과 섞이지 않고 위로 둥둥 뜨는 액체를 가장 먼저 빼내는 것이 편하겠죠?",
+            "💡 이제 액체 2개와 고체 1개가 남았어요. 두 액체(물, 소독용 에탄올)는 끓는점이 다릅니다. 온도를 서서히 올리면 누가 먼저 기체가 되어 나올까요?",
+            "💡 마지막으로 남은 액체와 고체를 분리할 차례예요. 100℃로 가열해서 남은 액체를 마저 날려보내면 플라스크엔 무엇이 남을까요?"
+        ];
+
+        // 로컬 스토리지에서 저장된 데이터 불러오기
+        const getSavedData = () => {
+            try {
+                const item = localStorage.getItem(SAVE_KEY);
+                return item ? JSON.parse(item) : null;
+            } catch (e) {
+                console.warn("로컬 스토리지 읽기 실패", e);
+                return null;
+            }
+        };
+
+        const App = () => {
+            // 초기 데이터 로드 (첫 렌더링에만 실행)
+            const [initialData] = useState(getSavedData);
+
+            // API URL 상태 관리 (URL 파라미터 > 로컬스토리지 > 기본값)
+            const [scriptUrl, setScriptUrl] = useState(() => {
+                const params = new URLSearchParams(window.location.search);
+                return params.get('api') || localStorage.getItem('scriptUrl') || DEFAULT_SCRIPT_URL;
+            });
+            const [tempUrl, setTempUrl] = useState(scriptUrl);
+            const [linkCopied, setLinkCopied] = useState(false);
+            
+            // 앱 상태 관리 (저장된 데이터가 있으면 복구)
+            const [view, setView] = useState(initialData?.view || 'intro');
+            const [plans, setPlans] = useState(initialData?.plans || [
+                { method: '', principle: '', separated: '', procedure: '' },
+                { method: '', principle: '', separated: '', procedure: '' },
+                { method: '', principle: '', separated: '', procedure: '' }
+            ]);
+            
+            // 💡 힌트 노출 상태 관리 추가
+            const [showHint, setShowHint] = useState([false, false, false]);
+            
+            const [quizzes, setQuizzes] = useState(() => {
+                if (initialData?.quizzes && initialData.quizzes.length > 0) return initialData.quizzes;
+                return [...QUIZ_POOL].sort(() => 0.5 - Math.random()).slice(0, 3);
+            });
+            const [quizAnswers, setQuizAnswers] = useState(initialData?.quizAnswers || {});
+            const [quizScore, setQuizScore] = useState(initialData?.quizScore || 0);
+            
+            const [studentId, setStudentId] = useState(initialData?.studentId || '');
+            const [studentName, setStudentName] = useState(initialData?.studentName || '');
+            const [reflection, setReflection] = useState(initialData?.reflection || '');
+            
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [isSubmitted, setIsSubmitted] = useState(initialData?.isSubmitted || false);
+
+            const [modal, setModal] = useState({ show: false, title: '', msg: '' });
+            const [showGuide, setShowGuide] = useState(false);
+            const [copied, setCopied] = useState(false);
+            const [showSaveToast, setShowSaveToast] = useState(false);
+
+            // [추가됨: 2번 제안] 데이터 변경 시마다 로컬 스토리지에 자동 임시 저장
+            useEffect(() => {
+                const dataToSave = {
+                    view, plans, quizzes, quizAnswers, quizScore, studentId, studentName, reflection, isSubmitted
+                };
+                localStorage.setItem(SAVE_KEY, JSON.stringify(dataToSave));
+                
+                // 간단한 자동 저장 인디케이터 트리거 (너무 자주 뜨지 않도록 view가 넘어갈때 등에도 확인 가능)
+            }, [view, plans, quizzes, quizAnswers, quizScore, studentId, studentName, reflection, isSubmitted]);
+
+            const showAlert = (title, msg) => setModal({ show: true, title, msg });
+            const closeModal = () => setModal({ show: false, title: '', msg: '' });
+
+            // [추가됨: 4번 제안] 전체 초기화 및 처음으로 돌아가기 (공용 태블릿용)
+            const handleReset = () => {
+                if(window.confirm("입력된 데이터를 모두 지우고 처음으로 돌아가시겠습니까?")) {
+                    localStorage.removeItem(SAVE_KEY); // 저장 데이터 삭제
+                    
+                    setPlans([
+                        { method: '', principle: '', separated: '', procedure: '' },
+                        { method: '', principle: '', separated: '', procedure: '' },
+                        { method: '', principle: '', separated: '', procedure: '' }
+                    ]);
+                    setShowHint([false, false, false]); // 힌트 닫기 초기화
+                    setQuizAnswers({});
+                    setQuizScore(0);
+                    setStudentId('');
+                    setStudentName('');
+                    setReflection('');
+                    setIsSubmitted(false);
+                    
+                    // 퀴즈 문제 새로 섞기
+                    const shuffled = [...QUIZ_POOL].sort(() => 0.5 - Math.random());
+                    setQuizzes(shuffled.slice(0, 3));
+                    
+                    setView('intro');
+                    window.scrollTo(0, 0);
+                }
+            };
+
+            // 현재 단계에서 선택 가능한 물질 목록 계산 (이전 단계 선택 물질 제외)
+            const getAvailableSubstances = (currentIndex) => {
+                const previousSelections = plans.slice(0, currentIndex).map(p => p.separated).filter(Boolean);
+                return ALL_SUBSTANCES.filter(sub => !previousSelections.includes(sub));
+            };
+
+            const handlePlanChange = (index, field, value) => {
+                const newPlans = [...plans];
+                newPlans[index][field] = value;
+                
+                // 이전 단계에서 물질을 변경했을 때, 다음 단계와 충돌하면 다음 단계 선택 초기화
+                if (field === 'separated') {
+                    for (let i = index + 1; i < newPlans.length; i++) {
+                        if (newPlans[i].separated === value) {
+                            newPlans[i].separated = '';
+                        }
+                    }
+                }
+                
+                setPlans(newPlans);
+            };
+
+            const handleFinishPlanning = () => {
+                const isComplete = plans.every(p => p.method !== '' && (p.principle && p.principle !== '') && p.separated.trim() !== '' && p.procedure.trim() !== '');
+                if (!isComplete) {
+                    showAlert("작성 확인", "1~3단계의 분리 방법, 이용할 원리, 분리되는 물질, 실험 과정을 모두 작성해주세요.");
+                    return;
+                }
+                setView('quiz');
+                window.scrollTo(0, 0);
+            };
+
+            const handleQuizSubmit = () => {
+                if (Object.keys(quizAnswers).length < 3) {
+                    showAlert("알림", "모든 퀴즈의 정답을 선택해주세요.");
+                    return;
+                }
+                let score = 0;
+                quizzes.forEach((q, idx) => {
+                    if (quizAnswers[idx] === q.a) score++;
+                });
+                setQuizScore(score);
+                setView('report');
+                window.scrollTo(0, 0);
+            };
+
+            // 데이터 제출 로직
+            const handleSubmitData = async () => {
+                if (!studentId || !studentName || !reflection) {
+                    showAlert("입력 확인", "학번, 이름, 그리고 실험을 통해 알게 된 점을 모두 입력해 주세요.");
+                    return;
+                }
+
+                setIsSubmitting(true);
+
+                const payload = {
+                    studentId,
+                    studentName,
+                    quizScore: `${quizScore}/3`,
+                    plan1: `[방법] ${plans[0].method} / [원리] ${plans[0].principle} / [물질] ${plans[0].separated} / [과정] ${plans[0].procedure}`,
+                    plan2: `[방법] ${plans[1].method} / [원리] ${plans[1].principle} / [물질] ${plans[1].separated} / [과정] ${plans[1].procedure}`,
+                    plan3: `[방법] ${plans[2].method} / [원리] ${plans[2].principle} / [물질] ${plans[2].separated} / [과정] ${plans[2].procedure}`,
+                    reflection,
+                    timestamp: new Date().toLocaleString()
+                };
+
+                try {
+                    // [수정됨: 1번 제안] CORS 보안 대응: text/plain으로 설정하여 Preflight 요청 방지
+                    await fetch(scriptUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    setIsSubmitted(true);
+                    showAlert("제출 완료", "작성한 분리 계획과 결과가 선생님께 성공적으로 제출되었습니다!");
+                } catch (e) {
+                    showAlert("제출 실패", "데이터 전송 중 문제가 발생했습니다. (인터넷 연결 및 앱스 스크립트 주소를 확인해주세요)");
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            const copyScript = () => {
+                const scriptText = `function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  // 컬럼 순서: 타임스탬프, 학번, 이름, 퀴즈점수, 1단계계획, 2단계계획, 3단계계획, 느낀점
+  sheet.appendRow([
+    data.timestamp, data.studentId, data.studentName, 
+    data.quizScore, data.plan1, data.plan2, data.plan3, data.reflection
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({"result":"success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+                navigator.clipboard.writeText(scriptText);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            };
+
+            // 1. 도입부 (특성 조사)
+            const renderIntro = () => (
+                <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-4xl mx-auto space-y-6 animate-[fadeIn_0.5s_ease-out]">
+                    <div className="text-center space-y-2 mb-8">
+                        {initialData && initialData.view !== 'intro' && (
+                            <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-full text-sm font-bold mb-4 animate-bounce">
+                                <CheckCircle2 size={16} /> 이전에 작성하던 내용이 복구되었습니다.
+                            </div>
+                        )}
+                        <h2 className="text-2xl md:text-3xl font-bold text-slate-800">1. 각 물질의 특성 조사하기</h2>
+                        <p className="text-slate-600">물, 올리브유, 에탄올, 소금이 섞인 혼합물을 분리하기 위한 특성입니다.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                        {/* 물 */}
+                        <div className="bg-blue-50/50 p-5 rounded-2xl border border-blue-100 flex gap-4 items-center">
+                            <div className="w-16 h-24 bg-blue-200/50 rounded-lg flex items-center justify-center border-2 border-blue-300 relative">
+                                <div className="absolute bottom-0 w-full h-3/4 bg-blue-300/50 rounded-b-md"></div>
+                                <span className="text-blue-800 font-bold z-10">물</span>
+                            </div>
+                            <ul className="text-sm space-y-1 text-slate-700 list-disc list-inside flex-1">
+                                <li>상온에서 액체</li>
+                                <li>끓는점: <strong className="text-red-500">100 ℃</strong></li>
+                                <li>밀도: <strong className="text-blue-600">1 g/mL</strong></li>
+                                <li>여러 물질을 잘 녹임</li>
+                            </ul>
+                        </div>
+                        {/* 올리브유 */}
+                        <div className="bg-yellow-50/50 p-5 rounded-2xl border border-yellow-100 flex gap-4 items-center">
+                            <div className="w-16 h-24 bg-yellow-100/50 rounded-lg flex items-center justify-center border-2 border-yellow-300 relative">
+                                <div className="absolute bottom-0 w-full h-3/4 bg-yellow-400/70 rounded-b-md"></div>
+                                <span className="text-yellow-800 font-bold z-10 text-xs text-center">올리브유</span>
+                            </div>
+                            <ul className="text-sm space-y-1 text-slate-700 list-disc list-inside flex-1">
+                                <li>끓는점: 190 ℃ ~ 210 ℃</li>
+                                <li>밀도: <strong className="text-yellow-600">약 0.97 g/mL</strong></li>
+                                <li><strong className="text-red-500">물과 잘 섞이지 않음</strong></li>
+                            </ul>
+                        </div>
+                        {/* 에탄올 */}
+                        <div className="bg-green-50/50 p-5 rounded-2xl border border-green-100 flex gap-4 items-center">
+                            <div className="w-16 h-24 bg-green-100/50 rounded-lg flex items-center justify-center border-2 border-green-300 relative">
+                                <div className="absolute bottom-0 w-full h-3/4 bg-green-300/50 rounded-b-md"></div>
+                                <span className="text-green-800 font-bold z-10 text-xs text-center">소독용<br/>에탄올</span>
+                            </div>
+                            <ul className="text-sm space-y-1 text-slate-700 list-disc list-inside flex-1">
+                                <li>상온에서 액체</li>
+                                <li>끓는점: <strong className="text-red-500">78 ℃</strong></li>
+                                <li>밀도: 0.79 g/mL</li>
+                                <li><strong className="text-blue-600">물과 잘 섞임</strong></li>
+                            </ul>
+                        </div>
+                        {/* 정제 소금 */}
+                        <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 flex gap-4 items-center">
+                            <div className="w-16 h-24 bg-white rounded-lg flex flex-col items-center justify-end pb-2 border-2 border-slate-300">
+                                <div className="w-10 h-6 bg-slate-200 rounded-sm mb-1"></div>
+                                <span className="text-slate-800 font-bold text-xs">소금</span>
+                            </div>
+                            <ul className="text-sm space-y-1 text-slate-700 list-disc list-inside flex-1">
+                                <li>녹는점: 802 ℃</li>
+                                <li>끓는점: 1465 ℃</li>
+                                <li>밀도: 2.2 g/mL</li>
+                                <li>물에 잘 녹음 (고체)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div className="pt-6 flex justify-center">
+                        <button onClick={() => setView('planning')} className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center gap-2 transform hover:-translate-y-1">
+                            <ClipboardList />
+                            분리 계획 세우기
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // 2. 계획 세우기 뷰
+            const renderPlanning = () => (
+                <div className="w-full max-w-4xl mx-auto space-y-6 animate-[fadeIn_0.5s_ease-out]">
+                    <div className="text-center mb-8">
+                        <h2 className="text-2xl md:text-3xl font-bold text-slate-800 flex justify-center items-center gap-2">
+                            <ClipboardList className="text-blue-600" /> 혼합물 분리 계획서
+                        </h2>
+                        <p className="text-slate-600 mt-2">조사한 물질의 특성을 바탕으로 3단계 분리 계획을 직접 세워봅시다.</p>
+                        <p className="text-sm text-blue-600 font-medium mt-1">현재 혼합물: 물, 올리브유, 소독용 에탄올, 정제 소금</p>
+                    </div>
+
+                    <div className="space-y-6">
+                        {[1, 2, 3].map((stepNum, index) => (
+                            <div key={index} className="glass-panel p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+                                {/* 스텝 뱃지와 힌트 버튼 추가 */}
+                                <div className="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
+                                    <div className="bg-blue-600 text-white font-bold py-1.5 px-5 rounded-full text-sm shadow-sm">
+                                        {stepNum}단계
+                                    </div>
+                                    <button 
+                                        onClick={() => {
+                                            const newHints = [...showHint];
+                                            newHints[index] = !newHints[index];
+                                            setShowHint(newHints);
+                                        }}
+                                        className="text-sm font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-4 py-1.5 rounded-full flex items-center gap-1 transition-all shadow-sm"
+                                    >
+                                        {showHint[index] ? '💡 힌트 닫기' : '💡 힌트 보기'}
+                                    </button>
+                                </div>
+
+                                {/* 힌트 내용 표시 영역 */}
+                                {showHint[index] && (
+                                    <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm mb-6 animate-[fadeIn_0.3s_ease-out] leading-relaxed">
+                                        {HINTS[index]}
+                                    </div>
+                                )}
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* 왼쪽: 방법, 원리 및 물질 입력 */}
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">분리 방법</label>
+                                                <select 
+                                                    className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-slate-700 text-sm"
+                                                    value={plans[index].method} 
+                                                    onChange={(e) => handlePlanChange(index, 'method', e.target.value)}
+                                                >
+                                                    <option value="">-- 선택 --</option>
+                                                    <option value="분별 깔때기">분별 깔때기</option>
+                                                    <option value="증류">증류</option>
+                                                    <option value="재결정">재결정</option>
+                                                    <option value="여과">여과</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">이용할 특성(원리)</label>
+                                                <select 
+                                                    className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-slate-700 text-sm"
+                                                    value={plans[index].principle} 
+                                                    onChange={(e) => handlePlanChange(index, 'principle', e.target.value)}
+                                                >
+                                                    <option value="">-- 선택 --</option>
+                                                    <option value="밀도 차이">밀도 차이</option>
+                                                    <option value="끓는점 차이">끓는점 차이</option>
+                                                    <option value="용해도 차이">용해도 차이</option>
+                                                    <option value="입자 크기 차이">입자 크기 차이</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-bold text-slate-700 mb-2">먼저 분리되는 물질</label>
+                                            <select 
+                                                className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-slate-700"
+                                                value={plans[index].separated}
+                                                onChange={(e) => handlePlanChange(index, 'separated', e.target.value)}
+                                            >
+                                                <option value="">-- 분리 물질 선택 --</option>
+                                                {getAvailableSubstances(index).map(sub => (
+                                                    <option key={sub} value={sub}>{sub}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    {/* 오른쪽: 과정 서술 */}
+                                    <div className="flex flex-col">
+                                        <label className="block text-sm font-bold text-slate-700 mb-2">실험 과정 및 방법</label>
+                                        <textarea 
+                                            placeholder={`이 단계에서 어떻게 실험을 진행할지 구체적으로 적어주세요.\n(예: 혼합물을 분별 깔때기에 넣고 두 층으로 나뉘면 꼭지를 열어 아래층을 먼저 분리한다.)`}
+                                            className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none flex-1 min-h-[120px]"
+                                            value={plans[index].procedure}
+                                            onChange={(e) => handlePlanChange(index, 'procedure', e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="pt-6 flex justify-center">
+                        <button onClick={handleFinishPlanning} className="w-full md:w-auto px-12 py-4 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 transform hover:-translate-y-1">
+                            <CheckCircle2 />
+                            계획 완료 및 퀴즈 풀기
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // 3. 퀴즈 뷰
+            const renderQuiz = () => (
+                <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-2xl mx-auto animate-[fadeIn_0.5s_ease-out]">
+                    <h2 className="text-2xl font-bold text-center text-indigo-800 mb-2 flex justify-center items-center gap-2">
+                        <BookOpen /> 개념 확인 퀴즈
+                    </h2>
+                    <p className="text-center text-slate-500 mb-8">계획을 세우며 생각했던 내용들을 OX 퀴즈로 확인해봅시다.</p>
+
+                    <div className="space-y-6">
+                        {quizzes.map((q, index) => (
+                            <div key={index} className="bg-white p-5 rounded-2xl border shadow-sm">
+                                <p className="font-bold text-slate-800 mb-4 flex gap-2">
+                                    <span className="text-indigo-600">Q{index + 1}.</span> {q.q}
+                                </p>
+                                <div className="flex gap-4">
+                                    <button 
+                                        onClick={() => setQuizAnswers(p => ({...p, [index]: true}))}
+                                        className={`flex-1 py-3 rounded-xl font-bold text-lg border-2 transition-colors ${quizAnswers[index] === true ? 'bg-blue-100 border-blue-500 text-blue-700' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                                    >
+                                        O (맞다)
+                                    </button>
+                                    <button 
+                                        onClick={() => setQuizAnswers(p => ({...p, [index]: false}))}
+                                        className={`flex-1 py-3 rounded-xl font-bold text-lg border-2 transition-colors ${quizAnswers[index] === false ? 'bg-red-100 border-red-500 text-red-700' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                                    >
+                                        X (틀리다)
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-8 flex gap-4">
+                        <button onClick={() => setView('planning')} className="py-4 px-6 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold shadow-sm transition-all">
+                            이전으로
+                        </button>
+                        <button onClick={handleQuizSubmit} className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg shadow-md transition-all">
+                            퀴즈 결과 확인 및 최종 제출하기
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // 4. 레포트 뷰 (결과 및 제출)
+            const renderReport = () => (
+                <div className="glass-panel p-6 md:p-8 rounded-3xl w-full max-w-2xl mx-auto animate-[fadeIn_0.5s_ease-out]">
+                    <h2 className="text-2xl font-bold text-center text-slate-800 mb-6 flex justify-center items-center gap-2">
+                        <CheckCircle2 className="text-green-500" /> 최종 제출 보고서
+                    </h2>
+
+                    <div className="bg-indigo-50 border border-indigo-100 p-6 rounded-2xl mb-6 text-center">
+                        <p className="text-indigo-800 font-bold mb-2">개념 확인 퀴즈 점수</p>
+                        <div className="text-4xl font-black text-indigo-600">{quizScore} / 3</div>
+                    </div>
+
+                    {/* 내가 작성한 계획 요약 표시 */}
+                    <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl mb-6">
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="font-bold text-slate-700 text-sm">내가 세운 분리 계획 요약</h3>
+                            {!isSubmitted && (
+                                <button onClick={() => setView('planning')} className="text-xs text-blue-600 hover:underline">수정하기</button>
+                            )}
+                        </div>
+                        <ul className="space-y-2 text-sm text-slate-600">
+                            {plans.map((p, i) => (
+                                <li key={i}><strong>{i+1}단계:</strong> {p.method} (<span className="text-amber-600 font-medium">{p.principle}</span>) / <span className="text-blue-600 font-bold">{p.separated}</span> 분리</li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">학번 (예: 2101)</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="학년 반 번호"
+                                    className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                                    value={studentId} onChange={e => setStudentId(e.target.value)}
+                                    disabled={isSubmitted}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">이름</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="이름 입력"
+                                    className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                                    value={studentName} onChange={e => setStudentName(e.target.value)}
+                                    disabled={isSubmitted}
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-bold text-slate-700 mb-1">활동을 통해 알게 된 점</label>
+                            <textarea 
+                                placeholder="혼합물 분리 계획을 세우며 느낀 점이나 새롭게 배운 점을 적어주세요."
+                                className="w-full p-3 rounded-xl border border-slate-300 h-32 resize-none focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                                value={reflection} onChange={e => setReflection(e.target.value)}
+                                disabled={isSubmitted}
+                            />
+                        </div>
+
+                        {!isSubmitted ? (
+                            <button 
+                                onClick={handleSubmitData} 
+                                disabled={isSubmitting}
+                                className={`w-full py-4 mt-4 rounded-xl font-bold text-lg text-white shadow-md flex justify-center items-center gap-2 transition-all
+                                    ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-900 transform hover:-translate-y-1'}`}
+                            >
+                                {isSubmitting ? <RefreshCw className="animate-spin w-5 h-5" /> : <Send className="w-5 h-5" />}
+                                {isSubmitting ? '제출 중...' : '선생님께 결과 제출하기'}
+                            </button>
+                        ) : (
+                            <div className="mt-6 flex flex-col gap-3">
+                                <div className="p-4 bg-green-50 text-green-800 font-bold rounded-xl border border-green-200 text-center flex items-center justify-center gap-2">
+                                    <CheckCircle2 /> 제출이 완료되었습니다!
+                                </div>
+                                
+                                {/* 4번 제안 반영: 새로 시작하기 버튼 */}
+                                <button 
+                                    onClick={handleReset}
+                                    className="w-full py-4 rounded-xl font-bold text-lg text-slate-700 bg-slate-200 hover:bg-slate-300 shadow-sm flex justify-center items-center gap-2 transition-all"
+                                >
+                                    <RefreshCw className="w-5 h-5" />
+                                    처음부터 새로 시작하기 (다음 학생)
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen flex flex-col items-center p-4 md:p-8 relative">
+                    {/* 헤더 */}
+                    <header className="w-full max-w-5xl flex justify-between items-center mb-6 bg-white/60 p-4 rounded-2xl backdrop-blur-md shadow-sm border border-slate-200">
+                        <h1 className="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-2 cursor-pointer" onClick={() => window.location.reload()}>
+                            <Beaker className="text-blue-600" />
+                            혼합물 분리 계획서
+                        </h1>
+                        <div className="flex items-center gap-3">
+                            {/* 자동 저장 표시 (숨김) */}
+                            <span className="hidden md:inline-flex items-center gap-1 text-xs text-slate-400">
+                                <Check size={12} /> 자동 저장됨
+                            </span>
+                            <button onClick={() => setShowGuide(true)} className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl shadow-sm border text-slate-600 hover:text-slate-900 transition-colors">
+                                <Settings className="w-5 h-5" />
+                                <span className="hidden md:inline font-medium">교사용 연동 가이드</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* 메인 라우팅 */}
+                    <main className="w-full flex-1 flex flex-col items-center justify-center pb-12">
+                        {view === 'intro' && renderIntro()}
+                        {view === 'planning' && renderPlanning()}
+                        {view === 'quiz' && renderQuiz()}
+                        {view === 'report' && renderReport()}
+                    </main>
+
+                    {/* 공통 알림 모달 */}
+                    {modal.show && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+                            <div className="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl animate-[zoomIn_0.2s_ease-out]">
+                                <div className="flex flex-col items-center text-center">
+                                    <AlertCircle className="w-16 h-16 text-blue-500 mb-4" />
+                                    <h3 className="text-xl font-bold text-slate-800 mb-2">{modal.title}</h3>
+                                    <p className="text-slate-600 mb-6 whitespace-pre-line">{modal.msg}</p>
+                                    <button onClick={closeModal} className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700">확인</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 교사용 가이드 모달 */}
+                    {showGuide && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+                            <div className="bg-white rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl my-auto">
+                                <div className="flex justify-between items-center mb-6">
+                                    <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                                        <Settings className="text-blue-600" /> 선생님을 위한 구글 시트 연동 가이드
+                                    </h2>
+                                    <button onClick={() => setShowGuide(false)} className="text-slate-400 hover:text-slate-800 text-2xl font-bold px-2">&times;</button>
+                                </div>
+                                
+                                <div className="space-y-4 text-sm text-slate-700">
+                                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 mb-4">
+                                        <h3 className="font-bold text-blue-800 mb-2">🔗 우리 반 전용 연결 주소 설정</h3>
+                                        <p className="text-slate-600 mb-4 text-xs">
+                                            선생님의 구글 스크립트 주소를 입력하면, <strong>현재 깃허브(웹앱) 주소에 선생님의 시트가 연결된 '학생 배포용 링크'</strong>가 자동으로 생성됩니다.
+                                        </p>
+                                        
+                                        <div className="space-y-3">
+                                            {/* 1. 스크립트 주소 입력란 */}
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">1. 선생님의 구글 스크립트 주소 입력:</label>
+                                                <input 
+                                                    type="text" 
+                                                    className="w-full p-2 rounded-lg border border-blue-200 outline-none focus:ring-2 focus:ring-blue-400 text-xs bg-white"
+                                                    placeholder="https://script.google.com/macros/s/.../exec"
+                                                    value={tempUrl}
+                                                    onChange={(e) => setTempUrl(e.target.value)}
+                                                />
+                                            </div>
+                                            
+                                            {/* 2. 최종 생성된 학생용 링크 (읽기 전용) */}
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">2. 학생들에게 공유할 최종 링크 (자동 생성):</label>
+                                                <div className="flex flex-col md:flex-row gap-2">
+                                                    <input 
+                                                        type="text" 
+                                                        readOnly
+                                                        className="flex-1 p-2 rounded-lg border border-slate-300 outline-none text-xs bg-slate-100 text-slate-500"
+                                                        value={tempUrl ? `${window.location.origin}${window.location.pathname}?api=${encodeURIComponent(tempUrl)}` : '위 칸에 스크립트 주소를 입력해주세요.'}
+                                                    />
+                                                    <button 
+                                                        onClick={() => {
+                                                            if (!tempUrl) {
+                                                                alert('먼저 구글 스크립트 주소를 입력해주세요.');
+                                                                return;
+                                                            }
+                                                            setScriptUrl(tempUrl);
+                                                            localStorage.setItem('scriptUrl', tempUrl);
+                                                            const shareUrl = `${window.location.origin}${window.location.pathname}?api=${encodeURIComponent(tempUrl)}`;
+                                                            navigator.clipboard.writeText(shareUrl);
+                                                            setLinkCopied(true);
+                                                            setTimeout(() => setLinkCopied(false), 2000);
+                                                        }}
+                                                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex justify-center items-center gap-1 transition-colors whitespace-nowrap text-sm shadow-sm"
+                                                    >
+                                                        {linkCopied ? <Check size={14} /> : <Copy size={14} />} 
+                                                        {linkCopied ? '링크 복사됨' : '복사하기'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <h3 className="font-bold text-slate-800 mb-2 pt-2 border-t border-slate-200">🛠 새 스프레드시트 연동 방법 (처음 오신 선생님)</h3>
+                                    <ol className="list-decimal list-inside space-y-3 bg-slate-50 p-5 rounded-xl border">
+                                        <li>새 구글 스프레드시트 생성 후 [확장 프로그램] - [Apps Script] 클릭</li>
+                                        <li>아래 코드를 복사하여 편집기에 붙여넣고 저장합니다. (기존 시뮬레이션용 코드와 컬럼명이 다릅니다)</li>
+                                        <div className="relative mt-2">
+                                            <pre className="bg-slate-800 text-green-400 p-4 rounded-xl overflow-x-auto text-xs font-mono">
+{`function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  // 컬럼 순서: 타임스탬프, 학번, 이름, 퀴즈점수, 1단계계획, 2단계계획, 3단계계획, 느낀점
+  sheet.appendRow([
+    data.timestamp, data.studentId, data.studentName, 
+    data.quizScore, data.plan1, data.plan2, data.plan3, data.reflection
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({"result":"success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}`}
+                                            </pre>
+                                            <button onClick={copyScript} className="absolute top-2 right-2 p-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg flex items-center gap-1 transition-colors">
+                                                {copied ? <Check size={14} className="text-green-400"/> : <Copy size={14} />} {copied ? '복사됨' : '복사'}
+                                            </button>
+                                        </div>
+                                        <li>우측 상단 [배포] -> [새 배포], 유형:웹앱, 액세스권한:<strong>모든 사용자</strong></li>
+                                        <li>발급된 웹앱 URL을 위의 <strong>우리 반 전용 연결 주소 설정</strong> 칸에 넣으세요.</li>
+                                    </ol>
+                                </div>
+                                <div className="mt-8 flex justify-end">
+                                    <button onClick={() => setShowGuide(false)} className="px-6 py-2 bg-slate-200 text-slate-800 rounded-xl font-bold hover:bg-slate-300">닫기</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
