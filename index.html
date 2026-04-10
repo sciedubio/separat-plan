@@ -183,7 +183,7 @@
             const handleFinishPlanning = () => {
                 const isComplete = plans.every(p => p.method !== '' && p.principle !== '' && p.separated.trim() !== '' && p.procedure.trim() !== '');
                 if (!isComplete) {
-                    showAlert("작성 확인", "1~3단계의 분리 방법, 이용할 특성(원리), 먼저 분리되는 물질, 실험 과정을 모두 작성해주세요.");
+                    showAlert("작성 확인", "1~3단계의 분리 방법, 이용할 특성(원리), 분리해 낼 물질, 실험 과정을 모두 작성해주세요.");
                     return;
                 }
                 setView('quiz');
@@ -396,7 +396,8 @@
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-bold text-slate-700 mb-2">먼저 분리되는 물질</label>
+                                            <label className="block text-sm font-bold text-slate-700 mb-1">분리해 낼 물질 (순물질)</label>
+                                            <p className="text-[11px] text-slate-500 mb-2 leading-tight">※ 덩어리째 빠져나오는 혼합물이 아니라, 이 단계에서 혼자 떨어져 나오는 순수한 물질을 고르세요.</p>
                                             <select 
                                                 className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-slate-700"
                                                 value={plans[index].separated}
